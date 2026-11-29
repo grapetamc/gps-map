@@ -35,3 +35,8 @@
   scrollbar-width: thin;
   scrollbar-gutter: stable;
 }
+
+#ionSettings{display:grid;gap:7px;font-size:.875rem}
+#ionToken{width:100%;min-width:0;padding:6px;border:1px solid #cdd2d8;border-radius:4px}
+#ionSettings .text-button{font-size:.875rem;white-space:normal;text-align:left}
+#reliefStatus{font-size:.8125rem}

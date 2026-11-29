@@ -36,7 +36,16 @@
       <label class="setting"><span>位置点を表示</span><input id="showPoints" type="checkbox" role="switch"></label>
       <label class="setting"><span>高度を立体表示</span><input id="useAltitude" type="checkbox" role="switch"></label>
       <label class="setting"><span>線の太さ <b id="widthValue">1.0×</b></span><input id="lineWidth" type="range" min="0.5" max="3" step="0.25" value="1" aria-label="線の太さ"></label>
-      <p class="settings-note">地形の起伏・建物の3D表示には対応していません。</p>
+      <label class="setting"><span>地形と3D建物を表示</span><input id="showRelief" type="checkbox" role="switch" disabled></label>
+      <form id="ionSettings">
+        <label for="ionToken">Cesium ion の読み取り専用トークン</label>
+        <input id="ionToken" type="password" autocomplete="off" spellcheck="false" required>
+        <div>
+          <button type="submit" class="text-button">保存して有効にする</button>
+          <button id="removeIonToken" type="button" class="text-button" hidden>トークンを削除</button>
+        </div>
+      </form>
+      <p id="reliefStatus" class="settings-note" role="status"></p>
     </details>
     <footer>追加した経路と表示設定は、このブラウザーに保存されます。</footer>
   </aside>
