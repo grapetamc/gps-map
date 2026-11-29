@@ -9,6 +9,10 @@ let replay = {points: [], routeId: null, running: false, fraction: 0, last: 0};
 let replayEntity, frameId = null, imageryVersion = 0;
 let syncing = false, choosingFolder = false;
 let downloadUrls = [];
+const routeProfile = createRouteProfile({
+  canvas: $('profileCanvas'), caption: $('profileFilename'), cursor: $('profileCursor'),
+  reading: $('profileReading'), empty: $('profileEmpty'), method: $('profileMethod'),
+});
 let basemapChoice, ionToken = '', reliefEnabled = true, mode3d = true;
 let reliefVersion = 0, terrainActive = false, buildings, ellipsoidTerrain;
 const ionTokenKey = 'gps-map-cesium-ion-token';
@@ -319,10 +323,8 @@ function closeReplay() {
 }
 function setupReplay(r) {
   closeReplay();
-  const sorted = r.data.points.filter(p => p.time != null).slice().sort((a, b) => a.time - b.time);
-  // Last observation wins for duplicate timestamps, keeping interpolation defined.
-  const timed = sorted.filter((p, i) => i === sorted.length - 1 || p.time !== sorted[i + 1].time);
-  if (timed.length < 2 || timed[0].time === timed[timed.length - 1].time || !r.visible) return;
+  const timed = timedRoutePoints(r.data.points);
+  if (timed.length < 2 || !r.visible) return;
   replay = {points: timed, routeId: r.summary.id, running: false, fraction: 0, last: 0};
   $('timeline').hidden = false; $('replayRoute').textContent = r.summary.name;
   $('startTime').textContent = dateLabel(timed[0].time, true);
@@ -376,6 +378,8 @@ function inspect(picked) {
   if (id.kind === 'point') info += `\n緯度 ${item.coordinates[1].toFixed(6)} / 経度 ${item.coordinates[0].toFixed(6)}\n高度 ${fmt(item.coordinates[2])} m (KML)`;
   if (p.attributes) info += '\n' + Object.entries(p.attributes).map(([k, v]) => `${k}: ${v}`).join('\n');
   $('inspectText').textContent = info.trim() || '追加情報はありません。';
+  routeProfile.show(r, item.time);
+  $('inspect').scrollTop = 0;
 }
 function applyTerrain(provider) {
   const active = !!provider;

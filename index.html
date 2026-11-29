@@ -9,6 +9,7 @@
   <script>window.CESIUM_BASE_URL='vendor/cesium/';</script>
   <script defer src="vendor/cesium/Cesium.js"></script>
   <script defer src="browser-library.js"></script>
+  <script defer src="route-profile.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -72,7 +73,17 @@
     <div class="timeline-controls"><button id="play" aria-label="再生・一時停止">▶</button><div class="timeline-track"><div class="time-labels"><time id="currentTime"></time><span id="replayMetric"></span></div><input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="再生位置"><div class="time-labels muted"><span id="startTime"></span><span id="endTime"></span></div></div></div>
     <p class="replay-note">時刻: UTC · 全行程を約60秒で再生</p>
   </section>
-  <section id="inspect" hidden><div class="selection-heading"><span>地点・線分の情報</span><button id="closeInspect" class="text-button" aria-label="地点情報を閉じる">×</button></div><h3 id="inspectName"></h3><p id="inspectSource"></p><pre id="inspectText"></pre></section>
+  <section id="inspect" hidden><div class="selection-heading"><span>地点・線分の情報</span><button id="closeInspect" class="text-button" aria-label="地点情報を閉じる">×</button></div><h3 id="inspectName"></h3><p id="inspectSource"></p><pre id="inspectText"></pre>
+    <section class="route-profile" aria-labelledby="profileTitle">
+      <h4 id="profileTitle">ファイル全体の高度と速さ</h4>
+      <p id="profileFilename"></p>
+      <p id="profileEmpty" hidden>時刻付きの地点がないため、グラフを表示できません。</p>
+      <canvas id="profileCanvas" role="img" aria-label="時刻（UTC）に対する高度（ft）と速さ（kt）のグラフ" hidden></canvas>
+      <input id="profileCursor" type="range" min="0" max="0" value="0" step="1" aria-label="グラフの時刻を選ぶ" aria-describedby="profileReading" hidden>
+      <p id="profileReading" hidden></p>
+      <p id="profileMethod" hidden></p>
+    </section>
+  </section>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <div id="dropzone" hidden><div><h2>KML / KMZをここにドロップ</h2><p>選択中のフォルダーへ保存します。</p></div></div>
   <div id="fatal" hidden><h2>地図を表示できませんでした</h2><p id="fatalText"></p><p>WebGLに対応したブラウザーで開いてください。</p></div>
