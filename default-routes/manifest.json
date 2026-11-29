@@ -1,0 +1,17 @@
+---
+layout: null
+---
+[
+{%- assign separator = '' -%}
+{%- assign files = site.static_files | sort: 'path' -%}
+{%- for file in files -%}
+  {%- assign prefix = file.path | slice: 0, 16 -%}
+  {%- assign ext = file.extname | downcase -%}
+  {%- if prefix == '/default-routes/' -%}
+    {%- if ext == '.kml' or ext == '.kmz' -%}
+      {{- separator -}}{{- file.path | remove_first: '/default-routes/' | jsonify -}}
+      {%- assign separator = ',' -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endfor -%}
+]

@@ -17,15 +17,12 @@
   <aside id="sidebar">
     <header class="app-header"><h1>経路マップ</h1></header>
     <section id="folderPanel" class="folder-panel" hidden>
-      <label id="collectionControl" for="collectionSelect">経路の分類
-        <select id="collectionSelect"><option value="flights">フライト</option><option value="other">その他のKML</option></select>
-      </label>
       <div class="sync-row"><p id="folderStatus" role="status" aria-live="polite"></p><button id="refreshFolder" class="text-button">再読み込み</button></div>
       <button id="chooseFolder" class="text-button" hidden>フォルダーを選ぶ</button>
       <p id="folderErrors" class="warning" hidden></p>
     </section>
     <label class="import-button" id="importLabel">ファイルを追加<input id="fileInput" type="file" accept=".kml,.kmz" multiple></label>
-    <p class="import-hint" id="importHint">KML / KMZ · 複数選択可</p>
+    <p class="import-hint" id="importHint">KML / KMZ · ドラッグ＆ドロップ可</p>
     <div id="progress" role="status" aria-live="polite" hidden></div>
     <div class="totals"><div><strong id="fileCount">0</strong><span>ファイル</span></div><div><strong id="itemCount">0</strong><span>地点・線分</span></div><div><strong id="distanceCount">0</strong><span>km</span></div></div>
     <section class="routes-section">
@@ -44,9 +41,9 @@
     <footer>追加した経路と表示設定は、このブラウザーに保存されます。</footer>
   </aside>
   <div class="topbar">
-    <span id="mapLabel" class="map-label">オフライン地球</span>
+    <span id="mapLabel" class="map-label">衛星画像</span>
     <div class="map-tools">
-      <select id="basemap" aria-label="背景地図"><option value="satellite">衛星画像</option><option value="streets">標準地図</option><option value="offline" selected>オフライン地球</option></select>
+      <select id="basemap" aria-label="背景地図"><option value="satellite" selected>衛星画像</option><option value="streets">標準地図</option><option value="offline">オフライン地球</option></select>
       <div class="segmented"><button id="mode3d" class="active" aria-pressed="true">3D</button><button id="mode2d" aria-pressed="false">2D</button></div>
       <button id="fullscreen" class="floating" title="全画面表示" aria-label="全画面表示">⛶</button>
     </div>

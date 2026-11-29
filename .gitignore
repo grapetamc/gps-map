@@ -1,8 +1,10 @@
 __pycache__/
 *.py[cod]
-*.kml
-*.kmz
-*.KML
-*.KMZ
+*.[kK][mM][lL]
+*.[kK][mM][zZ]
+!/default-routes/**/*.[kK][mM][lL]
+!/default-routes/**/*.[kK][mM][zZ]
 *.sqlite*
 config.json
+_site/
+.jekyll-cache/

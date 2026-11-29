@@ -9,7 +9,7 @@ let replay = {points: [], routeId: null, running: false, fraction: 0, last: 0};
 let replayEntity, frameId = null, imageryVersion = 0;
 let syncing = false, choosingFolder = false;
 let downloadUrls = [];
-let activeCollection = 'flights', lastFolderState = null;
+let basemapChoice;
 const yieldFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
 
 function toast(message, duration = 5000) {
@@ -29,8 +29,7 @@ function savePrefs() {
   if (booting) return;
   const files = {...prefs().files};
   for (const [id, r] of routes) files[id] = {visible: r.visible, override: r.override};
-  const collectionPoints = {...prefs().collectionPoints, [activeCollection]: showPoints};
-  try { localStorage.setItem('gps-map-route-atlas-prefs', JSON.stringify({files, collection: activeCollection, collectionPoints, showPoints, useAltitude, lineWidth, basemap: $('basemap').value})); }
+  try { localStorage.setItem('gps-map-route-atlas-prefs', JSON.stringify({files, showPoints, useAltitude, lineWidth, basemapChoice})); }
   catch { /* The database remains persistent even if browser storage is disabled. */ }
 }
 function position(c, mode = 'absolute') {
@@ -140,7 +139,7 @@ function renderList() {
     remove.title = '保存データを削除'; remove.setAttribute('aria-label', `${s.name}を削除`);
     remove.onclick = () => deleteRoute(id);
     card.append(checkbox, body);
-    if (s.source !== 'folder') card.append(remove);
+    if (s.source === 'import') card.append(remove);
     $('routeList').append(card);
   }
   if (routes.size && !$('routeList').childElementCount) {
@@ -213,50 +212,23 @@ async function loadRoute(summary) {
   routes.set(summary.id, r); renderList();
   await drawRoute(r); return r;
 }
-function renderFolder(state) {
-  lastFolderState = state;
-  const folder = state.collections?.find(c => c.id === activeCollection) || state;
-  $('collectionControl').hidden = !state.collections;
-  $('collectionSelect').value = activeCollection;
+function renderFolder(folder) {
   $('folderPanel').hidden = false;
   $('chooseFolder').hidden = typeof window.showDirectoryPicker !== 'function';
   $('refreshFolder').hidden = !folder.path;
   $('folderStatus').textContent = folder.path
-    ? `${folder.path} · ${folder.count}ファイル · ${state.scan_interval}秒ごとに確認`
+    ? `${folder.path} · ${folder.count}ファイル · ${folder.scanInterval}秒ごとに確認`
     : 'フォルダー未選択';
   $('folderErrors').hidden = !folder.errors.length;
   $('folderErrors').textContent = folder.errors.length ? '読み込めないファイルがあります。更新前のデータが残る場合があります。\n' + folder.errors.join('\n') : '';
-  $('importHint').textContent = `KML / KMZ · ドラッグ＆ドロップ可`;
-}
-function inCollection(summary) {
-  return (summary.collection || 'flights') === activeCollection;
-}
-async function switchCollection(value) {
-  if (booting || importing || syncing || choosingFolder) { $('collectionSelect').value = activeCollection; return toast('読み込みが終わるまでお待ちください。'); }
-  if (!['flights', 'other'].includes(value) || value === activeCollection) return;
-  savePrefs(); activeCollection = value;
-  showPoints = prefs().collectionPoints?.[activeCollection] ?? (activeCollection === 'other');
-  $('showPoints').checked = showPoints;
-  closeReplay(); selected = null; $('selection').hidden = true; $('inspect').hidden = true;
-  for (const r of routes.values()) { r.version = (r.version || 0) + 1; dropGraphics(r); }
-  routes.clear(); $('search').value = '';
-  if (lastFolderState) renderFolder(lastFolderState);
-  renderList(); savePrefs(); viewer.scene.requestRender();
-  $('progress').hidden = false; $('progress').textContent = 'ファイルを読み込んでいます…';
-  try { await syncLibrary(); }
-  finally { $('progress').hidden = true; }
-  const visible = [...routes.values()].filter(r => r.visible);
-  if (visible.length) fit(visible);
 }
 async function syncLibrary(manual = false) {
   if (syncing || importing || booting || choosingFolder) return;
-  syncing = true; $('refreshFolder').disabled = true; $('collectionSelect').disabled = true;
+  syncing = true; $('refreshFolder').disabled = true;
   try {
-    await library.scan(activeCollection);
-    const allSummaries = await library.list();
-    const state = library.folderState();
-    const summaries = allSummaries.filter(inCollection);
-    renderFolder(state);
+    await library.scan();
+    const summaries = await library.list();
+    renderFolder(library.folderState());
     const present = new Set(summaries.map(s => s.id));
     let changed = 0;
     for (const [id, r] of routes) {
@@ -279,20 +251,20 @@ async function syncLibrary(manual = false) {
   } catch (error) {
     $('folderStatus').textContent = '経路の保存データを読み込めません。';
     if (manual) toast(error.message);
-  } finally { syncing = false; $('refreshFolder').disabled = false; $('collectionSelect').disabled = false; }
+  } finally { syncing = false; $('refreshFolder').disabled = false; }
 }
 async function importFiles(files) {
   if (booting || importing || syncing || choosingFolder) return toast('現在の読み込み・同期が終わるまでお待ちください。');
   const accepted = [...files].filter(f => /\.(kml|kmz)$/i.test(f.name));
   if (!accepted.length) return toast('KMLまたはKMZファイルを選択してください。');
-  importing = true; $('importLabel').classList.add('busy'); $('fileInput').disabled = true; $('collectionSelect').disabled = true;
+  importing = true; $('importLabel').classList.add('busy'); $('fileInput').disabled = true;
   $('progress').hidden = false;
   const loaded = [], errors = []; let duplicates = 0;
   try {
     for (let i = 0; i < accepted.length; i++) {
       const file = accepted[i]; $('progress').textContent = `${i + 1} / ${accepted.length} を読み込み中 — ${file.name}`;
       try {
-        const summary = await library.importFile(file, activeCollection);
+        const summary = await library.importFile(file);
         if (summary.duplicate) duplicates++;
         loaded.push(await loadRoute(summary));
         if (summary.warnings.length) errors.push(`${file.name}: ${summary.warnings.join(' ')}`);
@@ -307,7 +279,7 @@ async function importFiles(files) {
     toast(`${loaded.length - duplicates}ファイルを追加${duplicates ? `、${duplicates}ファイルは登録済み` : ''}。${errors.length ? '\n' + errors.join('\n') : ''}`, errors.length ? 14000 : 5000);
   } finally {
     importing = false; $('fileInput').value = ''; $('fileInput').disabled = false;
-    $('collectionSelect').disabled = false;
+
     $('importLabel').classList.remove('busy'); $('progress').hidden = true;
   }
 }
@@ -408,15 +380,14 @@ async function setBasemap(type) {
 }
 function bindEvents() {
   $('fileInput').onchange = e => importFiles(e.target.files);
-  $('collectionSelect').onchange = e => switchCollection(e.target.value);
   $('search').oninput = renderList;
   $('refreshFolder').onclick = () => syncLibrary(true);
   $('chooseFolder').onclick = async () => {
     if (booting || importing || syncing || choosingFolder) return;
     choosingFolder = true;
     try {
-      const handle = await window.showDirectoryPicker({mode: 'read', id: activeCollection});
-      library.setFolder(activeCollection, handle);
+      const handle = await window.showDirectoryPicker({mode: 'read', id: 'route-folder'});
+      library.setFolder(handle);
     } catch (error) {
       if (error.name !== 'AbortError') toast(error.message);
       return;
@@ -457,7 +428,11 @@ function bindEvents() {
   };
   $('uniformColor').onchange = changeColor;
   $('routeColor').onchange = () => { $('uniformColor').checked = true; changeColor(); };
-  $('basemap').onchange = e => setBasemap(e.target.value);
+  $('basemap').onchange = e => {
+    basemapChoice = e.target.value;
+    savePrefs();
+    setBasemap(basemapChoice);
+  };
   function setMode(is3d) {
     if (is3d) viewer.scene.morphTo3D(1); else viewer.scene.morphTo2D(1);
     $('mode3d').classList.toggle('active', is3d); $('mode2d').classList.toggle('active', !is3d);
@@ -512,15 +487,21 @@ async function main() {
     // Prevent a picked primitive ID from being interpreted as an Entity on double click.
     viewer.screenSpaceEventHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
     const p = prefs(); useAltitude = !!p.useAltitude;
-    activeCollection = ['flights', 'other'].includes(p.collection) ? p.collection : 'flights';
-    showPoints = p.collectionPoints?.[activeCollection] ?? (activeCollection === 'other' ? true : !!p.showPoints);
+    showPoints = !!p.showPoints;
     lineWidth = Number.isFinite(p.lineWidth) ? Math.max(.5, Math.min(3, p.lineWidth)) : 1;
     $('showPoints').checked = showPoints; $('useAltitude').checked = useAltitude;
     $('lineWidth').value = String(lineWidth); $('widthValue').textContent = lineWidth.toFixed(1) + '×';
-    if (['satellite', 'streets', 'offline'].includes(p.basemap)) $('basemap').value = p.basemap;
+    if (['satellite', 'streets', 'offline'].includes(p.basemapChoice)) {
+      $('basemap').value = basemapChoice = p.basemapChoice;
+    }
     bindEvents();
     renderFolder(library.folderState()); await setBasemap($('basemap').value);
-    const summaries = (await library.list()).filter(inCollection);
+    $('progress').hidden = false;
+    $('progress').textContent = '公開経路を読み込んでいます…';
+    let defaultErrors = [];
+    try { defaultErrors = await library.loadDefaults(); }
+    catch (error) { defaultErrors.push(error.message); }
+    const summaries = await library.list();
     $('progress').hidden = !summaries.length;
     for (let i = 0; i < summaries.length; i++) {
       $('progress').textContent = `保存した経路を表示中 ${i + 1} / ${summaries.length}`;
@@ -528,6 +509,7 @@ async function main() {
       catch (error) { toast(`${summaries[i].filename}: ${error.message}`); }
     }
     $('progress').hidden = true; booting = false; renderList();
+    if (defaultErrors.length) toast('公開経路の読み込みに失敗しました。\n' + defaultErrors.join('\n'), 12000);
     setInterval(() => { if (!document.hidden) syncLibrary(); }, 5000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) syncLibrary(); });
     if (routes.size) {
