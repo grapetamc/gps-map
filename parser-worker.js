@@ -1,14 +1,33 @@
 'use strict';
 
-const runtimePath = './vendor/pyodide/';
+const runtimePath = new URL('./vendor/pyodide/', self.location.href).href;
+const parserUrl = new URL('./kml.py', self.location.href);
 let parser;
 
+async function retryLoad(load) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await load();
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
+}
+
 async function loadParser() {
-  importScripts(runtimePath + 'pyodide.js');
-  const python = await loadPyodide({indexURL: runtimePath});
-  const response = await fetch('./kml.py');
-  if (!response.ok) throw new Error('KML パーサーを読み込めませんでした。');
-  python.FS.writeFile('/home/pyodide/kml.py', await response.text());
+  const [python, source] = await Promise.all([
+    retryLoad(async () => {
+      if (!self.loadPyodide) importScripts(runtimePath + 'pyodide.js');
+      return loadPyodide({indexURL: runtimePath});
+    }),
+    retryLoad(async () => {
+      const response = await fetch(parserUrl);
+      if (!response.ok) throw new Error(`KML パーサーを読み込めませんでした (HTTP ${response.status})。`);
+      return response.text();
+    }),
+  ]);
+  python.FS.writeFile('/home/pyodide/kml.py', source);
   return python.runPython(`
 import json
 from kml import read_kml
